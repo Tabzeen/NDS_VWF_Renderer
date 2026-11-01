@@ -5,7 +5,7 @@
 #include <array>
 #include "CharData.h"
 
-#include "dialogue_engine.h"
+#include "text_engine.h"
 
 
 constexpr auto kTilesPerRow = 32;
@@ -36,7 +36,7 @@ constexpr auto make_lut() {
 constexpr auto lut_1b_to_4b = make_lut();
 
 
-void DialogueEngine::write_char_to_buffer(u32 char_idx, u8 color, bool shadow){
+void TextEngine::write_char_to_buffer(u32 char_idx, u8 color, bool shadow){
 
     // Dont write invalid Character idx values
     sassert(char_idx < char_data->char_cnt, "Invalid Character Accessed!");
@@ -107,7 +107,7 @@ void DialogueEngine::write_char_to_buffer(u32 char_idx, u8 color, bool shadow){
     Utilizes the initialized text_meta struct. 
     Expects the Tilemap to be initialized to the set boundary
 */ 
-void DialogueEngine::copy_rows_to_buffer(){
+void TextEngine::copy_rows_to_buffer(){
 
     // We need to recast the pointer to 32b, as we store full tile rows
     u32* bg_base_offset = reinterpret_cast<u32*>(bg_tile_ptr);
@@ -131,7 +131,7 @@ void DialogueEngine::copy_rows_to_buffer(){
 
 }
 
-void DialogueEngine::copy_buffer_to_rows() {
+void TextEngine::copy_buffer_to_rows() {
     u32* bg_base_offset = reinterpret_cast<u32*>(bg_tile_ptr);
 
     size_t cursor_offset = tile_size_u32 * (text_cursor.tile_x() + 1 + text_cursor.tile_y() * text_bounds.x_width());
@@ -151,7 +151,7 @@ void DialogueEngine::copy_buffer_to_rows() {
     }
 }
 
-DialogueEngine::DialogueEngine(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_tile_ptr){            
+TextEngine::TextEngine(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_tile_ptr){            
 
     this->bg_map_ptr = bg_map_ptr;
     this->bg_tile_ptr = bg_tile_ptr;
@@ -174,7 +174,7 @@ DialogueEngine::DialogueEngine(const CharData* char_data_src, u16* bg_map_ptr, u
 
 }
 
-DialogueEngine::~DialogueEngine(){
+TextEngine::~TextEngine(){
     delete[] char_wram_row_data;
     delete[] tileset_copy;
 }
@@ -184,7 +184,7 @@ DialogueEngine::~DialogueEngine(){
     Initializes the field in which the data is written to
     places the cursor to the start position
 */
-void DialogueEngine::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
+void TextEngine::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
 
     if((y_start >= kTilesPerCol) || (y_end >= kTilesPerCol) || (x_start >= kTilesPerRow) || (x_end >= kTilesPerRow))
         sassert(0, "Text area out of tilemap bounds!");    
@@ -214,13 +214,13 @@ void DialogueEngine::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
 
 }
 
-void DialogueEngine::set_text_format(TextFormat text_format){
+void TextEngine::set_text_format(TextFormat text_format){
     this->text_format = text_format;
 }
 
 
 // Accepts internal char idx. Does not know the ASCII representation of the character
-void DialogueEngine::push_char(int idx, bool advance){
+void TextEngine::push_char(int idx, bool advance){
     sassert(idx < char_data->char_cnt, "Invalid Char Idx accessed!");
 
     copy_rows_to_buffer();
@@ -241,7 +241,7 @@ void DialogueEngine::push_char(int idx, bool advance){
 
 // TODO, we need to export a decoder function here, which maps an ASCII string (or any index for what it matters)
 // To the internal Representation
-void DialogueEngine::push_ascii_string(char* text){
+void TextEngine::push_ascii_string(char* text){
     int i = 0;
     while(text[i] != '\0'){
         if(text[i] == ' '){
@@ -258,7 +258,7 @@ void DialogueEngine::push_ascii_string(char* text){
 
 
 
-void DialogueEngine::set_cursor_position(u8 x, u8 y){
+void TextEngine::set_cursor_position(u8 x, u8 y){
 
     if(x / 8 >= text_bounds.x_width() || y / 8 >= text_bounds.y_width() )
         sassert(0, "Invalid cursor position!");
@@ -269,7 +269,7 @@ void DialogueEngine::set_cursor_position(u8 x, u8 y){
 
 // Clears the tileset entires. Does not perform a reconstruction
 // May be called from outside to clear the canvas 
-void DialogueEngine::clear_tileset(){
+void TextEngine::clear_tileset(){
 
     // Clear the entire tileset
     u32 zero_hw = 0;
@@ -278,7 +278,7 @@ void DialogueEngine::clear_tileset(){
 
 // Clears the tilemap enties. Does not perform reconstruction
 // Should only be called by the initialization and never be used from the outside directly 
-void DialogueEngine::clear_tilemap(){
+void TextEngine::clear_tilemap(){
 
     // Clear entire tilemap first
     u32 zero_hw = 0;
@@ -289,26 +289,26 @@ void DialogueEngine::clear_tilemap(){
 
 // Approximates from cursor position and inner tile stride if there is still space in a given row
 // Does not accept a character, but just checks if a 16x16 character fits inside the area
-bool DialogueEngine::get_row_full(){
+bool TextEngine::get_row_full(){
     return (text_bounds.x_width() - text_cursor.tile_x()) > 2;  
 }
 
 
-u32 DialogueEngine::get_rem_pixels_row(){
+u32 TextEngine::get_rem_pixels_row(){
     int rem_pixels = 0;
     rem_pixels = (text_bounds.x_width() * 8 - text_cursor.pos_x ); 
     return rem_pixels;
 }
 
 
-u32 DialogueEngine::get_rem_pixels_col(){
+u32 TextEngine::get_rem_pixels_col(){
     return text_bounds.y_width() * 8 - text_cursor.pos_y;   
 }
 
 
 // Calculates the width in pixels of a given word
 // Assumes the word contains no spaces and can be parsed as is
-u32 DialogueEngine::get_word_width_px(const char* word){
+u32 TextEngine::get_word_width_px(const char* word){
     u8 char_cnt = 0;
     u32 word_width = 0;
     while(word[char_cnt] != '\0'){
@@ -330,7 +330,7 @@ u32 DialogueEngine::get_word_width_px(const char* word){
 }
 
 
-void DialogueEngine::set_cursor_crlf(){
+void TextEngine::set_cursor_crlf(){
     // Perform a bounds check
     // If the start of the character is outside the box
     // then its the lib users fault, and it will be just cut off
@@ -343,3 +343,6 @@ void DialogueEngine::set_cursor_crlf(){
 
 }
 
+void TextEngine::set_font(const CharData* char_data_src){
+    this->char_data = char_data_src;
+}

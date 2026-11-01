@@ -8,8 +8,10 @@
 
 constexpr u8 tile_size_u32 = 8;
 
-class DialogueEngine {
+class TextEngine {
 public:
+
+    // TextFormat is is exposed in order to allow easier connfiguration
     struct TextFormat{
         u8 kerning;         // Additional kerning added to the encoded char. advance    
         u8 space_width;     // How many x pixels to advance on a space 
@@ -17,8 +19,8 @@ public:
         u8 margin;          // Configures the position of the left margin on the canvas in pixels
     };
 
-    DialogueEngine(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_tile_ptr);
-    ~DialogueEngine();
+    TextEngine(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_tile_ptr);
+    ~TextEngine();
 
     void init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end);
     void set_text_format(TextFormat text_format);
@@ -32,6 +34,7 @@ public:
     u32 get_rem_pixels_row();
     u32 get_rem_pixels_col();
     u32 get_word_width_px(const char* word);
+    void set_font(const CharData* char_data_src);
 
 
 private:
@@ -77,6 +80,7 @@ private:
     u16* bg_map_ptr;
     u16* bg_tile_ptr;   
 
+    // Text metadata
     TextBounds text_bounds; 
     TextFormat text_format; 
     TextCursor text_cursor; 

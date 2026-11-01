@@ -4,7 +4,7 @@
 
 #include "CharData.h"
 #include "PmdFont.h"
-#include "dialogue_engine.h"
+#include "text_engine.h"
 
 //---------------------------------------------------------------------------------
 int main(void) {
@@ -47,19 +47,19 @@ int main(void) {
 	u16* bg_map_ptr = bgGetMapPtr(main_bg) + 0x8000;
 	u16* bg_tile_ptr = bgGetGfxPtr(main_bg);
 
-	DialogueEngine dialogue_engine(char_data, bg_map_ptr, bg_tile_ptr);
+	TextEngine text_engine(char_data, bg_map_ptr, bg_tile_ptr);
 
-	dialogue_engine.init_canvas(0, 11, 0, 31);
+	text_engine.init_canvas(0, 11, 0, 31);
 
 	// Define the blue background
 	u32 blue_tile = 0x33333333;
 	swiCopy(&blue_tile, bgGetGfxPtr(text_bg), 8 | COPY_MODE_FILL | COPY_MODE_WORD);
 
-	dialogue_engine.push_ascii_string("Hello World!");
-	dialogue_engine.set_cursor_crlf();
-	dialogue_engine.push_ascii_string("Hello World! Second Line");
-	dialogue_engine.set_cursor_crlf();
-	dialogue_engine.push_ascii_string("Hello World, another line!");
+	text_engine.push_ascii_string("Hello World!");
+	text_engine.set_cursor_crlf();
+	text_engine.push_ascii_string("Hello World! Second Line");
+	text_engine.set_cursor_crlf();
+	text_engine.push_ascii_string("Hello World, another line!");
 	while(1){
 		// Wait for blanking interval
 		swiWaitForVBlank();
