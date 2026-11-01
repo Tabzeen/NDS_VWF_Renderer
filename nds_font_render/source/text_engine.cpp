@@ -11,6 +11,40 @@
 constexpr auto kTilesPerRow = 32;
 constexpr auto kTilesPerCol = 24;
 
+TextEngine::TextEngine(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_tile_ptr){            
+
+    this->bg_map_ptr = bg_map_ptr;
+    this->bg_tile_ptr = bg_tile_ptr;
+
+    this->char_data = char_data_src;
+    
+    // Reserve WRAM data for 16x16 fonts + overhead
+    char_wram_row_data = new u32[3];
+    // Reserve Tilemap copy for a 3x3 block of 8x8 tiles at 4bpp
+    tileset_copy = new u32[3 * 3 * tile_size_u32];
+
+    // Deault values for cursor advance
+    this->text_format.space_width = 6; 
+    this->text_format.kerning = 1; 
+    this->text_format.line_advance = 13; 
+    this->text_format.margin = 4;
+    this->text_format.color = 2; 
+
+    this-> text_cursor.pos_x = 0;
+    this-> text_cursor.pos_y = 0;
+
+}
+
+TextEngine::~TextEngine(){
+    delete[] char_wram_row_data;
+    delete[] tileset_copy;
+}
+
+
+/*
+    BUFFER MANUPULATION
+*/
+
 // We need to reverse inner byte order, as the VRAM reads 
 // the Byte LSb first
 // Maybe this could be done on the encoding HW, but a LUT is free, so this is fine for the moment
@@ -151,33 +185,10 @@ void TextEngine::copy_buffer_to_rows() {
     }
 }
 
-TextEngine::TextEngine(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_tile_ptr){            
 
-    this->bg_map_ptr = bg_map_ptr;
-    this->bg_tile_ptr = bg_tile_ptr;
-
-    this->char_data = char_data_src;
-    
-    // Reserve WRAM data for 16x16 fonts + overhead
-    char_wram_row_data = new u32[3];
-    // Reserve Tilemap copy for a 3x3 block of 8x8 tiles at 4bpp
-    tileset_copy = new u32[3 * 3 * tile_size_u32];
-
-    // Deault values for cursor advance
-    this->text_format.space_width = 6; 
-    this->text_format.kerning = 1; 
-    this->text_format.line_advance = 13; 
-    this->text_format.margin = 4; 
-
-    this-> text_cursor.pos_x = 0;
-    this-> text_cursor.pos_y = 0;
-
-}
-
-TextEngine::~TextEngine(){
-    delete[] char_wram_row_data;
-    delete[] tileset_copy;
-}
+/*
+    CANVAS INITIALIZATION
+*/
 
 
 /*
@@ -214,58 +225,6 @@ void TextEngine::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
 
 }
 
-void TextEngine::set_text_format(TextFormat text_format){
-    this->text_format = text_format;
-}
-
-
-// Accepts internal char idx. Does not know the ASCII representation of the character
-void TextEngine::push_char(int idx, bool advance){
-    sassert(idx < char_data->char_cnt, "Invalid Char Idx accessed!");
-
-    copy_rows_to_buffer();
-    //write_char_to_buffer(idx);
-    write_char_to_buffer(idx, 2, 1);
-    copy_buffer_to_rows();
-
-    if(advance){
-        u8 idx_stride = char_data->strides[idx] + text_format.kerning;
-        // We do a somewhat unnecessary convert here just to convert it back. We might wanna adjust that
-        u8 target_stride_x = idx_stride + 8 * text_cursor.tile_x() + text_cursor.stride_x();   
-        u8 target_y = 8 * text_cursor.tile_y() + text_cursor.stride_y();
-        set_cursor_position(target_stride_x, target_y);
-    }
-}
-
-
-
-// TODO, we need to export a decoder function here, which maps an ASCII string (or any index for what it matters)
-// To the internal Representation
-void TextEngine::push_ascii_string(char* text){
-    int i = 0;
-    while(text[i] != '\0'){
-        if(text[i] == ' '){
-            set_cursor_position(text_cursor.pos_x + text_format.kerning + text_format.space_width, text_cursor.pos_y);
-        }
-        else {
-            auto char_idx = char_data->map_fn(static_cast<u8>(text[i]));
-            sassert(char_idx, "Invalid Character Index accessed!");
-            push_char(*char_idx, true);    
-        }
-        i++;
-    }
-}
-
-
-
-void TextEngine::set_cursor_position(u8 x, u8 y){
-
-    if(x / 8 >= text_bounds.x_width() || y / 8 >= text_bounds.y_width() )
-        sassert(0, "Invalid cursor position!");
-
-    text_cursor.pos_x = x;
-    text_cursor.pos_y = y;
-}
 
 // Clears the tileset entires. Does not perform a reconstruction
 // May be called from outside to clear the canvas 
@@ -287,12 +246,87 @@ void TextEngine::clear_tilemap(){
 }
 
 
-// Approximates from cursor position and inner tile stride if there is still space in a given row
-// Does not accept a character, but just checks if a 16x16 character fits inside the area
-bool TextEngine::get_row_full(){
-    return (text_bounds.x_width() - text_cursor.tile_x()) > 2;  
+/*
+    PRINTING FUNCTIONS
+*/
+
+// Accepts internal char idx. Does not know the ASCII representation of the character
+void TextEngine::push_char(int idx, bool advance){
+    sassert(idx < char_data->char_cnt, "Invalid Char Idx accessed!");
+
+    copy_rows_to_buffer();
+    write_char_to_buffer(idx, text_format.color, 1);
+    copy_buffer_to_rows();
+
+    if(advance){
+        u8 idx_stride = char_data->strides[idx] + text_format.kerning;
+        // We do a somewhat unnecessary convert here just to convert it back. We might wanna adjust that
+        u8 target_stride_x = idx_stride + 8 * text_cursor.tile_x() + text_cursor.stride_x();   
+        u8 target_y = 8 * text_cursor.tile_y() + text_cursor.stride_y();
+        set_cursor_position(target_stride_x, target_y);
+    }
 }
 
+void TextEngine::push_ascii_string(const char* text){
+    int i = 0;
+    while(text[i] != '\0'){
+        if(text[i] == ' '){
+            set_cursor_position(text_cursor.pos_x + text_format.kerning + text_format.space_width, text_cursor.pos_y);
+        }
+        else {
+            auto char_idx = char_data->map_fn(static_cast<u8>(text[i]));
+            sassert(char_idx, "Invalid Character Index accessed!");
+            push_char(*char_idx, true);    
+        }
+        i++;
+    }
+}
+
+/*
+    CURSOR MANIPULATION
+*/
+
+void TextEngine::set_cursor_position(u8 x, u8 y){
+
+    if(x / 8 >= text_bounds.x_width() || y / 8 >= text_bounds.y_width() )
+        sassert(0, "Invalid cursor position!");
+
+    text_cursor.pos_x = x;
+    text_cursor.pos_y = y;
+}
+
+void TextEngine::set_cursor_crlf(){
+    // Perform a bounds check
+    // If the start of the character is outside the box
+    // then its the lib users fault, and it will be just cut off
+    // However we need to secure ourselves so the pointer itself is not outside the canvas
+    sassert(text_cursor.pos_y + text_format.line_advance < text_bounds.y_width()* 8, "new line out of box bounds!"); 
+    
+    u8 new_cursor_x = text_format.margin; 
+    u8 new_cursor_y = text_cursor.pos_y + text_format.line_advance; 
+    set_cursor_position(new_cursor_x, new_cursor_y);
+
+}
+
+/*
+    TEXT CONFIGURATION
+*/
+
+void TextEngine::set_text_format(TextFormat text_format){
+    this->text_format = text_format;
+}
+
+void TextEngine::set_font(const CharData* char_data_src){
+    this->char_data = char_data_src;
+}
+
+void TextEngine::set_color(u8 color){
+    this->text_format.color = color;
+}
+
+/*
+    CANVAS DATA GETTERS
+*/
 
 u32 TextEngine::get_rem_pixels_row(){
     int rem_pixels = 0;
@@ -330,19 +364,4 @@ u32 TextEngine::get_word_width_px(const char* word){
 }
 
 
-void TextEngine::set_cursor_crlf(){
-    // Perform a bounds check
-    // If the start of the character is outside the box
-    // then its the lib users fault, and it will be just cut off
-    // However we need to secure ourselves so the pointer itself is not outside the canvas
-    sassert(text_cursor.pos_y + text_format.line_advance < text_bounds.y_width()* 8, "new line out of box bounds!"); 
-    
-    u8 new_cursor_x = text_format.margin; 
-    u8 new_cursor_y = text_cursor.pos_y + text_format.line_advance; 
-    set_cursor_position(new_cursor_x, new_cursor_y);
 
-}
-
-void TextEngine::set_font(const CharData* char_data_src){
-    this->char_data = char_data_src;
-}
