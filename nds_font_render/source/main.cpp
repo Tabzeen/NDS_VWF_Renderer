@@ -55,16 +55,14 @@ int main(void) {
 	u32 blue_tile = 0x33333333;
 	swiCopy(&blue_tile, bgGetGfxPtr(text_bg), 8 | COPY_MODE_FILL | COPY_MODE_WORD);
 
-	bool once = false;
-
-	iprintf("Hello World\n");
+	dialogue_engine.push_ascii_string("Hello World!");
+	dialogue_engine.set_cursor_crlf();
+	dialogue_engine.push_ascii_string("Hello World! Second Line");
+	dialogue_engine.set_cursor_crlf();
+	dialogue_engine.push_ascii_string("Hello World, another line!");
 	while(1){
 		// Wait for blanking interval
 		swiWaitForVBlank();
-		if(!once){
-			dialogue_engine.push_ascii_string("Hello.World!.This.is.a.text.written.in.my.engine");
-			once = true;
-		}
 
 	};
 }

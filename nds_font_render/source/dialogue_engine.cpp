@@ -245,10 +245,7 @@ void DialogueEngine::push_ascii_string(char* text){
     int i = 0;
     while(text[i] != '\0'){
         if(text[i] == ' '){
-            u8 space_stride = 6; 
-            u8 target_stride_x = space_stride + 8 * text_cursor.tile_x() + text_cursor.stride_x();   
-            u8 target_y = 8 * text_cursor.tile_y() + text_cursor.stride_y();
-            set_cursor_position(target_stride_x, target_y);
+            set_cursor_position(text_cursor.pos_x + text_format.kerning + text_format.space_width, text_cursor.pos_y);
         }
         else {
             auto char_idx = char_data->map_fn(static_cast<u8>(text[i]));
@@ -299,8 +296,13 @@ bool DialogueEngine::get_row_full(){
 
 u32 DialogueEngine::get_rem_pixels_row(){
     int rem_pixels = 0;
-    rem_pixels = (text_bounds.x_end - text_cursor.tile_x() ); 
+    rem_pixels = (text_bounds.x_width() * 8 - text_cursor.pos_x ); 
     return rem_pixels;
+}
+
+
+u32 DialogueEngine::get_rem_pixels_col(){
+    return text_bounds.y_width() * 8 - text_cursor.pos_y;   
 }
 
 
@@ -312,7 +314,7 @@ u32 DialogueEngine::get_word_width_px(const char* word){
     while(word[char_cnt] != '\0'){
         // Space might be included with the word
         if(word[char_cnt] == ' ')
-            word_width+= text_format.space_width;
+            word_width += text_format.space_width;
         else{
             auto char_idx_or_null = char_data->map_fn(word[char_cnt]);            
             sassert(char_idx_or_null, "Invalid Character Index accessed!");
@@ -325,5 +327,19 @@ u32 DialogueEngine::get_word_width_px(const char* word){
     word_width += char_cnt * text_format.kerning;  
 
     return word_width;
+}
+
+
+void DialogueEngine::set_cursor_crlf(){
+    // Perform a bounds check
+    // If the start of the character is outside the box
+    // then its the lib users fault, and it will be just cut off
+    // However we need to secure ourselves so the pointer itself is not outside the canvas
+    sassert(text_cursor.pos_y + text_format.line_advance < text_bounds.y_width()* 8, "new line out of box bounds!"); 
+    
+    u8 new_cursor_x = text_format.margin; 
+    u8 new_cursor_y = text_cursor.pos_y + text_format.line_advance; 
+    set_cursor_position(new_cursor_x, new_cursor_y);
+
 }
 

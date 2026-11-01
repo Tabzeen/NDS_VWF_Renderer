@@ -23,11 +23,14 @@ public:
     void init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end);
     void set_text_format(TextFormat text_format);
     void push_char(int idx, bool advance);
+    // Still debating if I wanna expose it at all
     void set_cursor_position(u8 x, u8 y);
+    void set_cursor_crlf();  
     void push_ascii_string(char* text);
     void clear_tileset();
     void clear_tilemap();
     u32 get_rem_pixels_row();
+    u32 get_rem_pixels_col();
     u32 get_word_width_px(const char* word);
 
 
@@ -63,12 +66,6 @@ private:
     void copy_rows_to_buffer();
     void copy_buffer_to_rows();
     bool get_row_full();
-
-    // Current placeholder, should point to a decoding array down the line
-    // The array should map input idx -> push_char, space, or newline
-    void decode_char(int char_val);
-    void insert_space();
-    void insert_nl();
 
 
     // Member variables
