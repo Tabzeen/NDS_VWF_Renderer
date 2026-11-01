@@ -60,7 +60,7 @@ void DialogueEngine::write_char_to_buffer(u32 char_idx, u8 color, bool shadow){
             const u8* src_addr = &char_data->pixels[char_idx * char_data->char_size_u8 + arr_steps * i];
 
             // Add start offset to iterator
-            u8 offset_i = i + text_meta.cursor_stride_y + shadow_off_y;
+            u8 offset_i = i + text_cursor.stride_y() + shadow_off_y;
 
             // Determine Tile Row Stride
             // Outer Row offset
@@ -78,7 +78,7 @@ void DialogueEngine::write_char_to_buffer(u32 char_idx, u8 color, bool shadow){
             u32 ext_char = ((static_cast<u32>(tile_a) << 24) | (static_cast<u32>(tile_b) << 16));
 
             // shift by the inner tile offset
-            ext_char = ext_char >> (text_meta.cursor_stride_x + shadow_off_x);
+            ext_char = ext_char >> (text_cursor.stride_x() + shadow_off_x);
 
             // iterate over cols 
             for(int j = 0 ; j < 3; j++){
@@ -113,16 +113,16 @@ void DialogueEngine::copy_rows_to_buffer(){
     u32* bg_base_offset = reinterpret_cast<u32*>(bg_tile_ptr);
 
     // We immediately add one to the curstor postion to skip the zero tile
-    size_t cursor_offset = tile_size_u32 * (text_meta.cursor_tile_x + 1 + text_meta.cursor_tile_y * text_meta.x_width);
+    size_t cursor_offset = tile_size_u32 * (text_cursor.tile_x() + 1 + text_cursor.tile_y() * text_bounds.x_width());
     u32* cpy_offset = bg_base_offset + cursor_offset; 
 
     // Calculate the max offset for memory safety
-    u32* bg_end = bg_base_offset + text_meta.x_width * text_meta.y_width * tile_size_u32;  
+    u32* bg_end = bg_base_offset + text_bounds.x_width() * text_bounds.y_width() * tile_size_u32;  
 
     const u32 cpy_size = tile_size_u32 * 3;
 
     for(int i = 0; i < 3; i++){
-        u32* src = cpy_offset + i * tile_size_u32 * text_meta.x_width;
+        u32* src = cpy_offset + i * tile_size_u32 * text_bounds.x_width();
         u32* dest = tileset_copy + i * cpy_size;
 
         if(src + cpy_size <= bg_end)
@@ -134,16 +134,16 @@ void DialogueEngine::copy_rows_to_buffer(){
 void DialogueEngine::copy_buffer_to_rows() {
     u32* bg_base_offset = reinterpret_cast<u32*>(bg_tile_ptr);
 
-    size_t cursor_offset = tile_size_u32 * (text_meta.cursor_tile_x + 1 + text_meta.cursor_tile_y * text_meta.x_width);
+    size_t cursor_offset = tile_size_u32 * (text_cursor.tile_x() + 1 + text_cursor.tile_y() * text_bounds.x_width());
     u32* cpy_offset = bg_base_offset + cursor_offset; 
 
-    u32* bg_end = bg_base_offset + text_meta.x_width * text_meta.y_width * tile_size_u32;  
+    u32* bg_end = bg_base_offset + text_bounds.x_width() * text_bounds.y_width() * tile_size_u32;  
 
     const u32 cpy_size = tile_size_u32 * 3;
 
     for (int i = 0; i < 3; i++) {
         u32* src  = tileset_copy + i * cpy_size;
-        u32* dest = cpy_offset + i * tile_size_u32 * text_meta.x_width;
+        u32* dest = cpy_offset + i * tile_size_u32 * text_bounds.x_width();
 
         if (dest + cpy_size <= bg_end) {
             swiCopy(src, dest, cpy_size | COPY_MODE_COPY | COPY_MODE_WORD);
@@ -163,8 +163,14 @@ DialogueEngine::DialogueEngine(const CharData* char_data_src, u16* bg_map_ptr, u
     // Reserve Tilemap copy for a 3x3 block of 8x8 tiles at 4bpp
     tileset_copy = new u32[3 * 3 * tile_size_u32];
 
+    // Deault values for cursor advance
+    this->text_format.space_width = 6; 
+    this->text_format.kerning = 1; 
+    this->text_format.line_advance = 13; 
+    this->text_format.margin = 4; 
 
-    this->text_meta = {};
+    this-> text_cursor.pos_x = 0;
+    this-> text_cursor.pos_y = 0;
 
 }
 
@@ -176,8 +182,9 @@ DialogueEngine::~DialogueEngine(){
 
 /*
     Initializes the field in which the data is written to
+    places the cursor to the start position
 */
-void DialogueEngine::init_map_bounds(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
+void DialogueEngine::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
 
     if((y_start >= kTilesPerCol) || (y_end >= kTilesPerCol) || (x_start >= kTilesPerRow) || (x_end >= kTilesPerRow))
         sassert(0, "Text area out of tilemap bounds!");    
@@ -186,25 +193,29 @@ void DialogueEngine::init_map_bounds(u8 y_start, u8 y_end, u8 x_start, u8 x_end)
         sassert(0, "Invalid text area size!");
 
     // Populate the metadata
-    text_meta.y_start = y_start;
-    text_meta.y_end = y_end;
-    text_meta.x_start = x_start;
-    text_meta.x_end = x_end;
-    // This needs bounds checking
-    text_meta.x_width = x_end - x_start;
-    text_meta.y_width = y_end - y_start;
-
+    text_bounds.y_start = y_start;
+    text_bounds.y_end = y_end;
+    text_bounds.x_start = x_start;
+    text_bounds.x_end = x_end;
 
     clear_tilemap();
     clear_tileset();
 
     u16 tile_idx_acc = 1;
-    for(int i = text_meta.y_start; i < text_meta.y_end; i++){
-        for(int j = text_meta.x_start; j < text_meta.x_end; j++){
+    for(int i = y_start; i < y_end; i++){
+        for(int j = x_start; j < x_end; j++){
             *(bg_map_ptr + i * 32 + j) = tile_idx_acc;
             tile_idx_acc++;         
         }
     }
+
+    // Reset the cursor
+    set_cursor_position(text_format.margin, 0);
+
+}
+
+void DialogueEngine::set_text_format(TextFormat text_format){
+    this->text_format = text_format;
 }
 
 
@@ -218,10 +229,10 @@ void DialogueEngine::push_char(int idx, bool advance){
     copy_buffer_to_rows();
 
     if(advance){
-        u8 idx_stride = char_data->strides[idx] + text_meta.kerning;
+        u8 idx_stride = char_data->strides[idx] + text_format.kerning;
         // We do a somewhat unnecessary convert here just to convert it back. We might wanna adjust that
-        u8 target_stride_x = idx_stride + 8 * text_meta.cursor_tile_x + text_meta.cursor_stride_x;   
-        u8 target_y = 8 * text_meta.cursor_tile_y + text_meta.cursor_stride_y;
+        u8 target_stride_x = idx_stride + 8 * text_cursor.tile_x() + text_cursor.stride_x();   
+        u8 target_y = 8 * text_cursor.tile_y() + text_cursor.stride_y();
         set_cursor_position(target_stride_x, target_y);
     }
 }
@@ -235,8 +246,8 @@ void DialogueEngine::push_ascii_string(char* text){
     while(text[i] != '\0'){
         if(text[i] == ' '){
             u8 space_stride = 6; 
-            u8 target_stride_x = space_stride + 8 * text_meta.cursor_tile_x + text_meta.cursor_stride_x;   
-            u8 target_y = 8 * text_meta.cursor_tile_y + text_meta.cursor_stride_y;
+            u8 target_stride_x = space_stride + 8 * text_cursor.tile_x() + text_cursor.stride_x();   
+            u8 target_y = 8 * text_cursor.tile_y() + text_cursor.stride_y();
             set_cursor_position(target_stride_x, target_y);
         }
         else {
@@ -252,21 +263,11 @@ void DialogueEngine::push_ascii_string(char* text){
 
 void DialogueEngine::set_cursor_position(u8 x, u8 y){
 
-    if(x / 8 >= text_meta.x_width || y / 8 >= text_meta.y_width)
+    if(x / 8 >= text_bounds.x_width() || y / 8 >= text_bounds.y_width() )
         sassert(0, "Invalid cursor position!");
 
-    u8 tile_x = x >> 3;
-    u8 stride_x = x % 8;
-
-    u8 tile_y = y >> 3;
-    u8 stride_y = y % 8;
-
-    //TODO add some safety checks
-    
-    text_meta.cursor_tile_x = tile_x;
-    text_meta.cursor_stride_x = stride_x;
-    text_meta.cursor_tile_y = tile_y;
-    text_meta.cursor_stride_y = stride_y;
+    text_cursor.pos_x = x;
+    text_cursor.pos_y = y;
 }
 
 // Clears the tileset entires. Does not perform a reconstruction
@@ -292,26 +293,37 @@ void DialogueEngine::clear_tilemap(){
 // Approximates from cursor position and inner tile stride if there is still space in a given row
 // Does not accept a character, but just checks if a 16x16 character fits inside the area
 bool DialogueEngine::get_row_full(){
-    return (text_meta.x_width - text_meta.cursor_tile_x) > 2;  
+    return (text_bounds.x_width() - text_cursor.tile_x()) > 2;  
 }
 
-u32 DialogueEngine::get_word_width_in_pixels(char* word) {
-    int word_idx = 0;
-    int total_width = 0;
-    
-    while (word[word_idx] != '\0') {
-        auto decoded_opt = char_data->map_fn(word[word_idx]);
-        if (decoded_opt.has_value()) {
-            int decoded_idx = decoded_opt.value();
-            total_width += char_data->strides[decoded_idx] + text_meta.kerning;
-        }
-        word_idx++;
-    }
-    return total_width; 
-}
 
-u32 DialogueEngine::get_rem_pixels(){
+u32 DialogueEngine::get_rem_pixels_row(){
     int rem_pixels = 0;
-    rem_pixels = (text_meta.cursor_tile_x - text_meta.x_end); 
+    rem_pixels = (text_bounds.x_end - text_cursor.tile_x() ); 
+    return rem_pixels;
+}
+
+
+// Calculates the width in pixels of a given word
+// Assumes the word contains no spaces and can be parsed as is
+u32 DialogueEngine::get_word_width_px(const char* word){
+    u8 char_cnt = 0;
+    u32 word_width = 0;
+    while(word[char_cnt] != '\0'){
+        // Space might be included with the word
+        if(word[char_cnt] == ' ')
+            word_width+= text_format.space_width;
+        else{
+            auto char_idx_or_null = char_data->map_fn(word[char_cnt]);            
+            sassert(char_idx_or_null, "Invalid Character Index accessed!");
+            u8 char_idx = char_idx_or_null.value();
+            word_width += char_data->strides[char_idx]; 
+        }
+        char_cnt++;
+    }
+    // Add Kerning cursor distance 
+    word_width += char_cnt * text_format.kerning;  
+
+    return word_width;
 }
 

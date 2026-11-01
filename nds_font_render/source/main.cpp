@@ -49,7 +49,7 @@ int main(void) {
 
 	DialogueEngine dialogue_engine(char_data, bg_map_ptr, bg_tile_ptr);
 
-	dialogue_engine.init_map_bounds(0, 11, 0, 31);
+	dialogue_engine.init_canvas(0, 11, 0, 31);
 
 	// Define the blue background
 	u32 blue_tile = 0x33333333;
@@ -62,8 +62,7 @@ int main(void) {
 		// Wait for blanking interval
 		swiWaitForVBlank();
 		if(!once){
-			//dialogue_engine.push_ascii_string("Hello.World!.This.is.a.text.written.in.my.engine");
-			dialogue_engine.render_screenshot_demo();
+			dialogue_engine.push_ascii_string("Hello.World!.This.is.a.text.written.in.my.engine");
 			once = true;
 		}
 
