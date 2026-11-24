@@ -5,15 +5,16 @@
 #include "CharData.h"
 #include "PmdFont_bin.h"
 
-std::optional<uint16_t> map_fn(uint16_t in) {
-
-    if(in >= 0x21 && in < 0x21 + 96)
-        return in - 0x21;
-
-    return std::nullopt;
-}
 
 namespace Fonts::PmdFont {
+
+    std::optional<uint16_t> map_fn(uint16_t in) {
+
+        if(in >= 0x21 && in < 0x21 + 96)
+            return in - 0x21;
+
+        return std::nullopt;
+    }
 
     constexpr CharData Data = {
         .version        = 512,

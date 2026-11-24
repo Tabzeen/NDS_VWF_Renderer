@@ -341,9 +341,9 @@ u32 TextEngine::get_rem_pixels_col(){
 
 
 // Calculates the width in pixels of a given word
-// Assumes the word contains no spaces and can be parsed as is
+// REQUIRES THE WORD TO BE ZERO TERMINATED!
 u32 TextEngine::get_word_width_px(const char* word){
-    u8 char_cnt = 0;
+    u16 char_cnt = 0;
     u32 word_width = 0;
     while(word[char_cnt] != '\0'){
         // Space might be included with the word

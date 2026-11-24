@@ -10,7 +10,8 @@ from PIL import Image, ImageDraw, ImageFont
 FONT_PATH = Path("generator/PMD.ttf")
 OUTPUT_DIR_BIN = Path("generator/gen/data")
 OUTPUT_DIR_HEADER = Path("generator/gen/include")
-FONT_NAME = "PmdFont"
+FONT_NAME = "MD"
+FONT_PT = 16
 FONT_DIM = 16
 CHAR_SIZE_U8 = (FONT_DIM ** 2) // 8 
 FONT_VERSION = 0x0200
@@ -18,7 +19,7 @@ MAGIC_HEADER = 0x4E464E54
 
 OUTPUT_DIR_BIN.mkdir(parents=True, exist_ok=True)
 OUTPUT_DIR_HEADER.mkdir(parents=True, exist_ok=True)
-ttf_font = ImageFont.truetype(str(FONT_PATH), FONT_DIM)
+ttf_font = ImageFont.truetype(str(FONT_PATH), FONT_PT)
 ascent, _ = ttf_font.getmetrics()
 
 # ==========================================
@@ -48,7 +49,7 @@ for glyph in ascii_render:
     sum_image.paste(crop, (current_x, 0))
     current_x += glyph["stride"]
 
-# sum_image.show()
+sum_image.show()
 
 img_exp = Image.new("1", (FONT_DIM, FONT_DIM))
 img_exp.paste(ascii_render[54]["bmp"], (0, 0))
@@ -94,13 +95,14 @@ header_template = Template('''
 #include "CharData.h"
 #include "${fontname}_bin.h"
 
-std::optional<uint16_t> map_fn(uint16_t) {
-    // Describe the decoding function here
-    return 0;
-}
 
 namespace Fonts::${fontname} {
 
+    std::optional<uint16_t> map_fn(uint16_t in) {
+        // Describe the decoding function here
+        return 0;
+    }
+    
     constexpr CharData Data = {
         .version        = ${version},
         .font_dim       = ${font_dim},

@@ -4,6 +4,7 @@
 
 #include "CharData.h"
 #include "PmdFont.h"
+#include "Font2.h"
 #include "text_engine.h"
 
 //---------------------------------------------------------------------------------
@@ -39,27 +40,40 @@ int main(void) {
 	*(BG_PALETTE + 1) = 0x0000;
 	*(BG_PALETTE + 2) = 0xFFFF;
 	*(BG_PALETTE + 3) = 0x06 | 0x10 << 5 | 0x08 << 10;
-	*(BG_PALETTE + 4) = 0x04 | 0x00 << 5 | 0x06  << 10;
+	*(BG_PALETTE + 4) = 0x1F | 0x00 << 5 | 0x00 << 10;
 
 
 	const CharData* char_data = &Fonts::PmdFont::Data;
+	const CharData* font2 = &Fonts::Font2::Data;
 
 	u16* bg_map_ptr = bgGetMapPtr(main_bg) + 0x8000;
 	u16* bg_tile_ptr = bgGetGfxPtr(main_bg);
 
 	TextEngine text_engine(char_data, bg_map_ptr, bg_tile_ptr);
 
-	text_engine.init_canvas(0, 11, 0, 31);
+	text_engine.init_canvas(0, 15, 0, 31);
 
 	// Define the blue background
 	u32 blue_tile = 0x33333333;
 	swiCopy(&blue_tile, bgGetGfxPtr(text_bg), 8 | COPY_MODE_FILL | COPY_MODE_WORD);
 
-	text_engine.push_ascii_string("Hello World!");
+	text_engine.push_ascii_string("This is what the finished renderer");
 	text_engine.set_cursor_crlf();
-	text_engine.push_ascii_string("Hello World! Second Line");
+	text_engine.push_ascii_string("looks like.");
 	text_engine.set_cursor_crlf();
-	text_engine.push_ascii_string("Hello World, another line!");
+	text_engine.set_color(4);
+	text_engine.push_ascii_string("Colors can be changed on the fly!");
+	text_engine.set_cursor_crlf();
+	text_engine.set_font(font2);
+	text_engine.push_ascii_string("So can fonts!");
+	text_engine.set_cursor_position(32,80);
+	text_engine.set_font(char_data);
+	text_engine.set_color(2);
+	text_engine.push_ascii_string("The Cursor can also");
+	text_engine.set_cursor_position(32,94);
+	text_engine.push_ascii_string("be set to any position!");
+
+	iprintf("This is an example for a \nfixed-width font");
 	while(1){
 		// Wait for blanking interval
 		swiWaitForVBlank();

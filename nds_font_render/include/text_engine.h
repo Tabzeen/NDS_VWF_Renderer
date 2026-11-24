@@ -5,7 +5,6 @@
 #include <cstdint>
 #include "CharData.h"
 
-
 constexpr u8 tile_size_u32 = 8;
 
 class TextEngine {
@@ -18,6 +17,7 @@ public:
         u8 line_advance;    // How many y pixels to advance on \n 
         u8 margin;          // Configures the position of the left margin on the canvas in pixels
         u8 color;           // Palette idx color of rendered chars
+        bool shadow;        // Should the Shadow be drawn?
     };
 
     TextEngine(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_tile_ptr);
@@ -34,9 +34,8 @@ public:
 
     // Text configuration
     void set_font(const CharData* char_data_src);
-    void set_color(u8 color);
     void set_text_format(TextFormat text_format);
-
+    void set_color(u8 color);
 
     // Printing functions
     void push_char(int idx, bool advance);
