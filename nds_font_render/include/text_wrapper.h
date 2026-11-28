@@ -21,4 +21,4 @@ private:
     char* word_buffer[32];
     bool word_fits_row(char* word);
 
-}
+};

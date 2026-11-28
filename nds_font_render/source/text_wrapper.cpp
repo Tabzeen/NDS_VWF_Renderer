@@ -19,12 +19,9 @@ bool TextWrapper::word_fits_row(char* word){
 };
 
 void TextWrapper::print_text(char* text){
-    char* word_buffer [32] = {}; 
+    char word_buffer [32] = {}; 
     u8 word_width = 0;
     u8 memory_offset = 0;
 
-
-
-    sassert()
 }
 

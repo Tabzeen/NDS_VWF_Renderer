@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include "CharData.h"
+#include "text_utils.h"
 
 constexpr u8 tile_size_u32 = 8;
 
@@ -49,53 +50,28 @@ public:
 
 private:
 
-    struct TextBounds {
-        u8 y_start;    
-        u8 x_start;
-
-        u8 y_end;
-        u8 x_end;
-
-        constexpr u8 y_width() const {return y_end - y_start; }
-        constexpr u8 x_width() const {return x_end - x_start; }
-    };
-
-    // Stores cursor position in pixels relative to canvas pivot
-    struct TextCursor{
-
-        u8 pos_x;
-        u8 pos_y;
-        
-        constexpr u8 tile_x() const { return pos_x >> 3; }
-        constexpr u8 tile_y() const { return pos_y >> 3; }
-
-        constexpr u8 stride_x() const { return pos_x & 7; }
-        constexpr u8 stride_y() const { return pos_y & 7; }
-
-    };
 
     // Canvas Initialization
     void clear_tilemap(); 
 
-    // Buffer RW
-    void write_char_to_buffer(u32 char_idx, u8 color, bool shadow);
-    void copy_rows_to_buffer();
-    void copy_buffer_to_rows();
+
+    // Window configuration
+
+    void intialize_window(WINDOW window_idx, int bg_idx, u8 x_start, u8 x_end, u8 y_start, u8 y_end);
 
 
     // Character binary
     const CharData* char_data;
 
     // Buffers 
-    u32* char_wram_row_data;
-    u32* tileset_copy;
+    u32* tileset_buffer;
 
     // VRAM Pointers 
     u16* bg_map_ptr;
     u16* bg_tile_ptr;   
 
     // Text metadata
-    TextBounds text_bounds; 
+    text_utils::TextBounds text_bounds; 
+    text_utils::TextCursor text_cursor; 
     TextFormat text_format; 
-    TextCursor text_cursor; 
 };

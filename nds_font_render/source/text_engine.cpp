@@ -4,6 +4,7 @@
 #include <string.h>
 #include <array>
 #include "CharData.h"
+#include "text_utils.h"
 
 #include "text_engine.h"
 
@@ -18,10 +19,8 @@ TextEngine::TextEngine(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_t
 
     this->char_data = char_data_src;
     
-    // Reserve WRAM data for 16x16 fonts + overhead
-    char_wram_row_data = new u32[3];
     // Reserve Tilemap copy for a 3x3 block of 8x8 tiles at 4bpp
-    tileset_copy = new u32[3 * 3 * tile_size_u32];
+    tileset_buffer = new u32[3 * 3 * tile_size_u32];
 
     // Deault values for cursor advance
     this->text_format.space_width = 6; 
@@ -36,154 +35,9 @@ TextEngine::TextEngine(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_t
 }
 
 TextEngine::~TextEngine(){
-    delete[] char_wram_row_data;
-    delete[] tileset_copy;
+    delete[] tileset_buffer;
 }
 
-
-/*
-    BUFFER MANUPULATION
-*/
-
-// We need to reverse inner byte order, as the VRAM reads 
-// the Byte LSb first
-// Maybe this could be done on the encoding HW, but a LUT is free, so this is fine for the moment
-constexpr uint32_t expand_byte(uint8_t byte) {
-    uint32_t val = 0;
-    for (int bit = 0; bit < 8; bit++) {
-        if (byte & (1 << ( 7 - bit))) {
-            val |= (0x1u << (bit * 4));
-        }
-    }
-    return val;
-}
-
-constexpr auto make_lut() {
-    std::array<uint32_t, 256> table{};
-    for (int i = 0; i < 256; ++i) {
-        table[i] = expand_byte(static_cast<uint8_t>(i));
-    }
-    return table;
-}
-
-// Baked into read-only binary at compile time:
-constexpr auto lut_1b_to_4b = make_lut();
-
-
-void TextEngine::write_char_to_buffer(u32 char_idx, u8 color, bool shadow){
-
-    // Dont write invalid Character idx values
-    sassert(char_idx < char_data->char_cnt, "Invalid Character Accessed!");
-    //fprintf(stderr, "Addr of Char data: %p \n", char_wram_row_data);
-    int arr_steps = char_data->font_dim / 8;
-
-    // Perform three passes:
-    // The first one shifts x by +1 to draw a shadow to the right
-    // The second one shifts y by +1 to draw a shadow below
-    // The third pass prints the actual character
-    for(int pass = 0; pass < 3; pass++){
-
-        bool shadow_off_x = (pass == 0);
-        bool shadow_off_y = (pass == 1);
-
-        if(!shadow && pass < 2)
-            continue;
-
-        // Iterate over Rows
-        for(int i = 0; i < char_data->font_dim; i++){
-            const u8* src_addr = &char_data->pixels[char_idx * char_data->char_size_u8 + arr_steps * i];
-
-            // Add start offset to iterator
-            u8 offset_i = i + text_cursor.stride_y() + shadow_off_y;
-
-            // Determine Tile Row Stride
-            // Outer Row offset
-            u8 row_stride = offset_i >> 3;
-            // Inner row offset
-            u8 row_off = offset_i % 8;
-
-            // Font size is just an 8b int which represents the "actual" font size and is not the real font size
-            //fprintf(stderr, "reading tile data of pointer %p in iteration %i \n", (void*)src_addr, i);
-            // 8px sections of a 16px Character
-            u8 tile_a = *(src_addr);
-            u8 tile_b = *(src_addr + 1);
-
-            // assemble into a larger u32 Char
-            u32 ext_char = ((static_cast<u32>(tile_a) << 24) | (static_cast<u32>(tile_b) << 16));
-
-            // shift by the inner tile offset
-            ext_char = ext_char >> (text_cursor.stride_x() + shadow_off_x);
-
-            // iterate over cols 
-            for(int j = 0 ; j < 3; j++){
-
-                // extend 8b -> 32b via LUT and store in 3 registers 
-                // Reverse order for writing to VRAM
-                char_wram_row_data[j] = 
-                    lut_1b_to_4b[static_cast<u8>(ext_char >> (tile_size_u32 * (3 - j)))];
-
-                // Set the override mask, to override the shadow values
-                u32 mask = char_wram_row_data[j] * 0xF;
-
-                // Set Character color, or fix to shadow color
-                char_wram_row_data[j] *= pass < 2 ? 1 : color;
-
-                // Merge with the tileset WRAM copy
-                tileset_copy[row_stride * tile_size_u32*3 + row_off + 8*j ] = 
-                    (tileset_copy[row_stride * tile_size_u32*3 + row_off + 8*j] & ~mask) | char_wram_row_data[j];
-            }
-        }
-    }   
-}
-
-/* 
-    Accepts a cursor x and y position and copies a 3x3 tile section from VRAM to WRAM
-    Utilizes the initialized text_meta struct. 
-    Expects the Tilemap to be initialized to the set boundary
-*/ 
-void TextEngine::copy_rows_to_buffer(){
-
-    // We need to recast the pointer to 32b, as we store full tile rows
-    u32* bg_base_offset = reinterpret_cast<u32*>(bg_tile_ptr);
-
-    // We immediately add one to the curstor postion to skip the zero tile
-    size_t cursor_offset = tile_size_u32 * (text_cursor.tile_x() + 1 + text_cursor.tile_y() * text_bounds.x_width());
-    u32* cpy_offset = bg_base_offset + cursor_offset; 
-
-    // Calculate the max offset for memory safety
-    u32* bg_end = bg_base_offset + text_bounds.x_width() * text_bounds.y_width() * tile_size_u32;  
-
-    const u32 cpy_size = tile_size_u32 * 3;
-
-    for(int i = 0; i < 3; i++){
-        u32* src = cpy_offset + i * tile_size_u32 * text_bounds.x_width();
-        u32* dest = tileset_copy + i * cpy_size;
-
-        if(src + cpy_size <= bg_end)
-            swiCopy(src, dest, cpy_size | COPY_MODE_COPY | COPY_MODE_WORD);
-    }
-
-}
-
-void TextEngine::copy_buffer_to_rows() {
-    u32* bg_base_offset = reinterpret_cast<u32*>(bg_tile_ptr);
-
-    size_t cursor_offset = tile_size_u32 * (text_cursor.tile_x() + 1 + text_cursor.tile_y() * text_bounds.x_width());
-    u32* cpy_offset = bg_base_offset + cursor_offset; 
-
-    u32* bg_end = bg_base_offset + text_bounds.x_width() * text_bounds.y_width() * tile_size_u32;  
-
-    const u32 cpy_size = tile_size_u32 * 3;
-
-    for (int i = 0; i < 3; i++) {
-        u32* src  = tileset_copy + i * cpy_size;
-        u32* dest = cpy_offset + i * tile_size_u32 * text_bounds.x_width();
-
-        if (dest + cpy_size <= bg_end) {
-            swiCopy(src, dest, cpy_size | COPY_MODE_COPY | COPY_MODE_WORD);
-        }
-    }
-}
 
 
 /*
@@ -254,9 +108,9 @@ void TextEngine::clear_tilemap(){
 void TextEngine::push_char(int idx, bool advance){
     sassert(idx < char_data->char_cnt, "Invalid Char Idx accessed!");
 
-    copy_rows_to_buffer();
-    write_char_to_buffer(idx, text_format.color, 1);
-    copy_buffer_to_rows();
+    text_utils::copy_rows_to_buffer(text_bounds, text_cursor, bg_tile_ptr, tileset_buffer);
+    text_utils::write_char_to_buffer(text_cursor, tileset_buffer, char_data, idx, text_format.color, 1);
+    text_utils::copy_buffer_to_rows(text_bounds, text_cursor, bg_tile_ptr, tileset_buffer);
 
     if(advance){
         u8 idx_stride = char_data->strides[idx] + text_format.kerning;
