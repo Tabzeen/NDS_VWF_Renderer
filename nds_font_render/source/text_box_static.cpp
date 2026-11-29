@@ -6,13 +6,13 @@
 #include "CharData.h"
 #include "text_utils.h"
 
-#include "text_engine.h"
+#include "text_box_static.h"
 
 
 constexpr auto kTilesPerRow = 32;
 constexpr auto kTilesPerCol = 24;
 
-TextEngine::TextEngine(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_tile_ptr){            
+TextBoxScroll::TextBoxScroll(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_tile_ptr){            
 
     this->bg_map_ptr = bg_map_ptr;
     this->bg_tile_ptr = bg_tile_ptr;
@@ -20,7 +20,7 @@ TextEngine::TextEngine(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_t
     this->char_data = char_data_src;
     
     // Reserve Tilemap copy for a 3x3 block of 8x8 tiles at 4bpp
-    tileset_buffer = new u32[3 * 3 * tile_size_u32];
+    tileset_buffer = new u32[3 * 3 * tile_size_in_u32];
 
     // Deault values for cursor advance
     this->text_format.space_width = 6; 
@@ -34,7 +34,7 @@ TextEngine::TextEngine(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_t
 
 }
 
-TextEngine::~TextEngine(){
+TextBoxScroll::~TextBoxScroll(){
     delete[] tileset_buffer;
 }
 
@@ -49,7 +49,7 @@ TextEngine::~TextEngine(){
     Initializes the field in which the data is written to
     places the cursor to the start position
 */
-void TextEngine::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
+void TextBoxScroll::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
 
     if((y_start >= kTilesPerCol) || (y_end >= kTilesPerCol) || (x_start >= kTilesPerRow) || (x_end >= kTilesPerRow))
         sassert(0, "Text area out of tilemap bounds!");    
@@ -82,7 +82,7 @@ void TextEngine::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
 
 // Clears the tileset entires. Does not perform a reconstruction
 // May be called from outside to clear the canvas 
-void TextEngine::clear_tileset(){
+void TextBoxScroll::clear_tileset(){
 
     // Clear the entire tileset
     u32 zero_hw = 0;
@@ -91,7 +91,7 @@ void TextEngine::clear_tileset(){
 
 // Clears the tilemap enties. Does not perform reconstruction
 // Should only be called by the initialization and never be used from the outside directly 
-void TextEngine::clear_tilemap(){
+void TextBoxScroll::clear_tilemap(){
 
     // Clear entire tilemap first
     u32 zero_hw = 0;
@@ -105,7 +105,7 @@ void TextEngine::clear_tilemap(){
 */
 
 // Accepts internal char idx. Does not know the ASCII representation of the character
-void TextEngine::push_char(int idx, bool advance){
+void TextBoxScroll::push_char(int idx, bool advance){
     sassert(idx < char_data->char_cnt, "Invalid Char Idx accessed!");
 
     text_utils::copy_rows_to_buffer(text_bounds, text_cursor, bg_tile_ptr, tileset_buffer);
@@ -121,7 +121,7 @@ void TextEngine::push_char(int idx, bool advance){
     }
 }
 
-void TextEngine::push_ascii_string(const char* text){
+void TextBoxScroll::push_ascii_string(const char* text){
     int i = 0;
     while(text[i] != '\0'){
         if(text[i] == ' '){
@@ -140,7 +140,7 @@ void TextEngine::push_ascii_string(const char* text){
     CURSOR MANIPULATION
 */
 
-void TextEngine::set_cursor_position(u8 x, u8 y){
+void TextBoxScroll::set_cursor_position(u8 x, u8 y){
 
     if(x / 8 >= text_bounds.x_width() || y / 8 >= text_bounds.y_width() )
         sassert(0, "Invalid cursor position!");
@@ -149,7 +149,7 @@ void TextEngine::set_cursor_position(u8 x, u8 y){
     text_cursor.pos_y = y;
 }
 
-void TextEngine::set_cursor_crlf(){
+void TextBoxScroll::set_cursor_crlf(){
     // Perform a bounds check
     // If the start of the character is outside the box
     // then its the lib users fault, and it will be just cut off
@@ -166,15 +166,15 @@ void TextEngine::set_cursor_crlf(){
     TEXT CONFIGURATION
 */
 
-void TextEngine::set_text_format(TextFormat text_format){
+void TextBoxScroll::set_text_format(TextFormat text_format){
     this->text_format = text_format;
 }
 
-void TextEngine::set_font(const CharData* char_data_src){
+void TextBoxScroll::set_font(const CharData* char_data_src){
     this->char_data = char_data_src;
 }
 
-void TextEngine::set_color(u8 color){
+void TextBoxScroll::set_color(u8 color){
     this->text_format.color = color;
 }
 
@@ -182,21 +182,21 @@ void TextEngine::set_color(u8 color){
     CANVAS DATA GETTERS
 */
 
-u32 TextEngine::get_rem_pixels_row(){
+u32 TextBoxScroll::get_rem_pixels_row(){
     int rem_pixels = 0;
     rem_pixels = (text_bounds.x_width() * 8 - text_cursor.pos_x ); 
     return rem_pixels;
 }
 
 
-u32 TextEngine::get_rem_pixels_col(){
+u32 TextBoxScroll::get_rem_pixels_col(){
     return text_bounds.y_width() * 8 - text_cursor.pos_y;   
 }
 
 
 // Calculates the width in pixels of a given word
 // REQUIRES THE WORD TO BE ZERO TERMINATED!
-u32 TextEngine::get_word_width_px(const char* word){
+u32 TextBoxScroll::get_word_width_px(const char* word){
     u16 char_cnt = 0;
     u32 word_width = 0;
     while(word[char_cnt] != '\0'){

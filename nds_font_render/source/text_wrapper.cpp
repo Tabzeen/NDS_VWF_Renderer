@@ -6,7 +6,7 @@
 #include "text_wrapper.h"
 
 
-TextWrapper::TextWrapper(TextEngine* text_engine){
+TextWrapper::TextWrapper(TextBoxScroll* text_engine){
     this->text_engine = text_engine;
 };
 

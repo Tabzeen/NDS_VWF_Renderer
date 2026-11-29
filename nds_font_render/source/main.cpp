@@ -5,7 +5,7 @@
 #include "CharData.h"
 #include "PmdFont.h"
 #include "Font2.h"
-#include "text_engine.h"
+#include "text_box_static.h"
 
 //---------------------------------------------------------------------------------
 int main(void) {
@@ -49,7 +49,7 @@ int main(void) {
 	u16* bg_map_ptr = bgGetMapPtr(main_bg) + 0x8000;
 	u16* bg_tile_ptr = bgGetGfxPtr(main_bg);
 
-	TextEngine text_engine(char_data, bg_map_ptr, bg_tile_ptr);
+	TextBoxScroll text_engine (char_data, bg_map_ptr, bg_tile_ptr);
 
 	text_engine.init_canvas(0, 15, 0, 31);
 

@@ -6,7 +6,18 @@
 
 namespace text_utils{
 
-    constexpr u8 tile_size_u32 = 8;
+    constexpr size_t tile_size_in_u32 = 8;
+    constexpr size_t map_entry_size_in_B = 2; 
+    constexpr u8 tiles_per_axis = 32; 
+
+    struct TextFormat{
+        u8 kerning;         // Additional kerning added to the encoded char. advance    
+        u8 space_width;     // How many x pixels to advance on a space 
+        u8 line_advance;    // How many y pixels to advance on \n 
+        u8 margin;          // Configures the position of the left margin on the canvas in pixels
+        u8 color;           // Palette idx color of rendered chars
+        bool shadow;        // Should the Shadow be drawn?
+    };
 
     struct TextCursor{
         u8 pos_x;
@@ -103,7 +114,7 @@ namespace text_utils{
                     // extend 8b -> 32b via LUT and store in 3 registers 
                     // Reverse order for writing to VRAM
                     char_wram_row_data[j] = 
-                        lut_1b_to_4b[static_cast<u8>(ext_char >> (tile_size_u32 * (3 - j)))];
+                        lut_1b_to_4b[static_cast<u8>(ext_char >> (tile_size_in_u32 * (3 - j)))];
 
                     // Set the override mask, to override the shadow values
                     u32 mask = char_wram_row_data[j] * 0xF;
@@ -112,8 +123,8 @@ namespace text_utils{
                     char_wram_row_data[j] *= pass < 2 ? 1 : color_idx;
 
                     // Merge with the tileset WRAM copy
-                    tileset_buffer[row_stride * tile_size_u32*3 + row_off + 8*j ] = 
-                        (tileset_buffer[row_stride * tile_size_u32*3 + row_off + 8*j] & ~mask) | char_wram_row_data[j];
+                    tileset_buffer[row_stride * tile_size_in_u32*3 + row_off + 8*j ] = 
+                        (tileset_buffer[row_stride * tile_size_in_u32*3 + row_off + 8*j] & ~mask) | char_wram_row_data[j];
                 }
             }
         }   
@@ -130,16 +141,16 @@ namespace text_utils{
         u32* bg_base_offset = reinterpret_cast<u32*>(bg_tile_ptr);
 
         // We immediately add one to the curstor postion to skip the zero tile
-        size_t cursor_offset = tile_size_u32 * (cursor.tile_x() + 1 + cursor.tile_y() * bounds.x_width());
+        size_t cursor_offset = tile_size_in_u32 * (cursor.tile_x() + 1 + cursor.tile_y() * bounds.x_width());
         u32* cpy_offset = bg_base_offset + cursor_offset; 
 
         // Calculate the max offset for memory safety
-        u32* bg_end = bg_base_offset + bounds.x_width() * bounds.y_width() * tile_size_u32;  
+        u32* bg_end = bg_base_offset + bounds.x_width() * bounds.y_width() * tile_size_in_u32;  
 
-        const u32 cpy_size = tile_size_u32 * 3;
+        const u32 cpy_size = tile_size_in_u32 * 3;
 
         for(int i = 0; i < 3; i++){
-            u32* src = cpy_offset + i * tile_size_u32 * bounds.x_width();
+            u32* src = cpy_offset + i * tile_size_in_u32 * bounds.x_width();
             u32* dest = tileset_buffer + i * cpy_size;
 
             if(src + cpy_size <= bg_end)
@@ -151,22 +162,45 @@ namespace text_utils{
     inline void copy_buffer_to_rows(TextBounds bounds, TextCursor cursor, u16* bg_tile_ptr, u32* tileset_buffer){
         u32* bg_base_offset = reinterpret_cast<u32*>(bg_tile_ptr);
 
-        size_t cursor_offset = tile_size_u32 * (cursor.tile_x() + 1 + cursor.tile_y() * bounds.x_width());
+        size_t cursor_offset = tile_size_in_u32 * (cursor.tile_x() + 1 + cursor.tile_y() * bounds.x_width());
         u32* cpy_offset = bg_base_offset + cursor_offset; 
 
-        u32* bg_end = bg_base_offset + bounds.x_width() * bounds.y_width() * tile_size_u32;  
+        u32* bg_end = bg_base_offset + bounds.x_width() * bounds.y_width() * tile_size_in_u32;  
 
-        const u32 cpy_size = tile_size_u32 * 3;
+        const u32 cpy_size = tile_size_in_u32 * 3;
 
         for (int i = 0; i < 3; i++) {
             u32* src  = tileset_buffer + i * cpy_size;
-            u32* dest = cpy_offset + i * tile_size_u32 * bounds.x_width();
+            u32* dest = cpy_offset + i * tile_size_in_u32 * bounds.x_width();
 
             if (dest + cpy_size <= bg_end) {
                 swiCopy(src, dest, cpy_size | COPY_MODE_COPY | COPY_MODE_WORD);
             }
         }
     }
+
+    // NOTE and TODO: This currently clobbers all previous window settings which are set previously in order to assure
+    // that the remaining backgrounds remain rendered. If any adjustments are to be made, where we actually want the backgrounds
+    // to remain unrendered, we need to change this
+    inline void init_window(bool sub, int bg_idx, WINDOW win_mode, TextBounds win_bounds){
+        //DISPCNT
+        if(!sub){
+            windowEnable(win_mode);
+            windowSetBounds(win_mode, win_bounds.x_start, win_bounds.y_start, win_bounds.x_end, win_bounds.y_end);
+            // Show everything (clobbers previous configuration)
+            WIN_IN  |= 0x1F | (0x1F << 8);
+            WIN_OUT |= 0x1F | (0x1F << 8);
+
+        } else {
+            windowEnableSub(win_mode);
+            windowSetBoundsSub(win_mode, win_bounds.x_start, win_bounds.y_start, win_bounds.x_end, win_bounds.y_end);
+            SUB_WIN_IN  |= 0x1F | (0x1F << 8);
+            SUB_WIN_OUT |= 0x1F | (0x1F << 8);
+        }
+        
+        // Mask out the target background
+        bgWindowDisable(bg_idx, WINDOW_OUT); 
+    } 
 
 
 }
