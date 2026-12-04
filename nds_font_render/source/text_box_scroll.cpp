@@ -102,13 +102,13 @@ void TextBoxScroll::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
     text_bounds.x_end = x_end;
 
     // Assign the tileset offset of the back side
-    this->bg_tile_ptr_back = bg_tile_ptr_front + (text_bounds.x_width()) * (text_bounds.y_width()) * tile_size_in_u32;
+    this->bg_tile_ptr_back = bg_tile_ptr_front + (text_bounds.x_width()) * (text_bounds.y_width()) * tile_size_in_u16;
 
     clear_tilemap();
     clear_tileset();
 
     // Initialize the Front to tilemap mapping 
-    write_map(0, BOX_FRONT, text_bounds);
+    scroll_offset = write_map(0, BOX_FRONT, text_bounds);
 
     // Scroll the background to the user defined offset
     bgScroll(bg_idx, 0, y_start * 8);
@@ -124,12 +124,12 @@ void TextBoxScroll::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
         .y_end = text_bounds.y_end * 8 / 2,
         .x_end = text_bounds.x_end * 8,
     };    
-        
 
     // Initialize the bg window
     // Currently hardcoded to window 0
     // The window needs the real screen position ie the "canvas view" set by the user
-    text_utils::init_window(false, bg_idx, WINDOW_0, win_bounds);
+    // NOTE: For testing, ive disabled the window
+    //text_utils::init_window(false, bg_idx, WINDOW_0, win_bounds);
 
 }
 
@@ -142,17 +142,25 @@ void TextBoxScroll::flip_view(){
     scroll_offset = write_map(scroll_offset, next_view, text_bounds);
 
     current_view = next_view;
-    bgScrollf(bg_idx, 0, text_bounds.y_width() * 8);
+    bgScroll(bg_idx, 0, text_bounds.y_width() * 8);
+
 }
 
 void TextBoxScroll::clear_view(BoxView view){
     u32 zero_hw = 0;
 
-    //TODO
+    // Only clears the passed front or back view of the tilemap
+    int clear_size = tile_size_in_u32 * text_bounds.y_width() * text_bounds.x_width();
+    u16* clear_ptr = view == BOX_FRONT ? bg_tile_ptr_front : bg_tile_ptr_back; 
 
-    swiCopy(&zero_hw, bg_tile_ptr_front, (kTilesPerCol * kTilesPerRow * 8) | COPY_MODE_WORD | COPY_MODE_FILL);
+    swiCopy(&zero_hw, clear_ptr, clear_size | COPY_MODE_WORD | COPY_MODE_FILL);
+
 }
 
+
+void TextBoxScroll::clear_current_view(){
+    clear_view(current_view);
+}
 
 // Clears the tileset entires. Does not perform a reconstruction
 // May be called from outside to clear the canvas 
@@ -168,7 +176,7 @@ void TextBoxScroll::clear_tileset(){
 void TextBoxScroll::clear_tilemap(){
 
     // Clear the entire tilemap which is used by the canvas
-    // Only used on intialization and destruction to make sure the canvas is clean
+    // Only to be used on intialization and destruction to make sure the canvas is clean
     u32 zero_hw = 0;
     swiCopy(&zero_hw, this->bg_map_ptr, (kTilesPerCol * kTilesPerRow) | COPY_MODE_WORD | COPY_MODE_FILL);
 
@@ -183,9 +191,11 @@ void TextBoxScroll::clear_tilemap(){
 void TextBoxScroll::push_char(int idx, bool advance){
     sassert(idx < char_data->char_cnt, "Invalid Char Idx accessed!");
 
-    text_utils::copy_rows_to_buffer(text_bounds, text_cursor, bg_tile_ptr_front, tileset_buffer);
+    u16* current_tile_ptr = current_view == BOX_FRONT ? bg_tile_ptr_front : bg_tile_ptr_back;
+
+    text_utils::copy_rows_to_buffer(text_bounds, text_cursor, current_tile_ptr, tileset_buffer);
     text_utils::write_char_to_buffer(text_cursor, tileset_buffer, char_data, idx, text_format.color, 1);
-    text_utils::copy_buffer_to_rows(text_bounds, text_cursor, bg_tile_ptr_front, tileset_buffer);
+    text_utils::copy_buffer_to_rows_safe(text_bounds, text_cursor, current_tile_ptr, tileset_buffer);
 
     if(advance){
         u8 idx_stride = char_data->strides[idx] + text_format.kerning;
@@ -241,7 +251,7 @@ void TextBoxScroll::set_cursor_crlf(){
     TEXT CONFIGURATION
 */
 
-void TextBoxScroll::set_text_format(TextFormat text_format){
+void TextBoxScroll::set_text_format(text_utils::TextFormat text_format){
     this->text_format = text_format;
 }
 

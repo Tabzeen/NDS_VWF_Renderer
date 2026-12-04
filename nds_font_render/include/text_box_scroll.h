@@ -7,6 +7,7 @@
 #include "text_utils.h"
 
 constexpr u8 tile_size_in_u32 = 8;
+constexpr u8 tile_size_in_u16 = 16;
 
 class TextBoxScroll {
 public:
@@ -26,7 +27,7 @@ public:
 
     // Text configuration
     void set_font(const CharData* char_data_src);
-    void set_text_format(TextFormat text_format);
+    void set_text_format(text_utils::TextFormat text_format);
     void set_color(u8 color);
 
     // Printing functions
@@ -38,6 +39,8 @@ public:
     u32 get_rem_pixels_col();
     u32 get_word_width_px(const char* word);
 
+    void flip_view();
+    void clear_current_view();
 
 private:
 
@@ -50,7 +53,6 @@ private:
 
     void clear_view(BoxView view);
 
-    void flip_view();
 
     // Character binary
     const CharData* char_data;

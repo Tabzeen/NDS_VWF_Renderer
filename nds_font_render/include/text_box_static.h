@@ -8,12 +8,12 @@
 
 constexpr u8 tile_size_in_u32 = 8;
 
-class TextBoxScroll {
+class TextBoxStatic {
 public:
 
 
-    TextBoxScroll(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_tile_ptr);
-    ~TextBoxScroll();
+    TextBoxStatic(const CharData* char_data_src, u16* bg_map_ptr, u16* bg_tile_ptr);
+    ~TextBoxStatic();
     
     // Canvas initialization
     void init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end);
@@ -26,7 +26,7 @@ public:
 
     // Text configuration
     void set_font(const CharData* char_data_src);
-    void set_text_format(TextFormat text_format);
+    void set_text_format(text_utils::TextFormat text_format);
     void set_color(u8 color);
 
     // Printing functions

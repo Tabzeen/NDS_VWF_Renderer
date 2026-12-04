@@ -5,7 +5,7 @@
 #include "CharData.h"
 #include "PmdFont.h"
 #include "Font2.h"
-#include "text_box_static.h"
+#include "text_box_scroll.h"
 
 //---------------------------------------------------------------------------------
 int main(void) {
@@ -34,7 +34,7 @@ int main(void) {
 	// Screen block, it returns an invalid address
 	int main_bg = bgInit(0, BgType_Text4bpp, BgSize_T_256x256, 0, 0);
 	// Neutral text bg to make the shadows visible
-	int text_bg= bgInit(1, BgType_Text4bpp, BgSize_T_256x256, 1, 1);
+	int backdrop_bg= bgInit(1, BgType_Text4bpp, BgSize_T_256x256, 1, 1);
 
 	// Define the palette colors for testing
 	*(BG_PALETTE + 1) = 0x0000;
@@ -49,34 +49,69 @@ int main(void) {
 	u16* bg_map_ptr = bgGetMapPtr(main_bg) + 0x8000;
 	u16* bg_tile_ptr = bgGetGfxPtr(main_bg);
 
-	TextBoxScroll text_engine (char_data, bg_map_ptr, bg_tile_ptr);
+	TextBoxScroll text_engine (char_data, main_bg, bg_map_ptr, bg_tile_ptr);
 
-	text_engine.init_canvas(0, 15, 0, 31);
+	text_engine.init_canvas(0, 4, 0, 31);
 
 	// Define the blue background
 	u32 blue_tile = 0x33333333;
-	swiCopy(&blue_tile, bgGetGfxPtr(text_bg), 8 | COPY_MODE_FILL | COPY_MODE_WORD);
+	swiCopy(&blue_tile, bgGetGfxPtr(backdrop_bg), 8 | COPY_MODE_FILL | COPY_MODE_WORD);
 
-	text_engine.push_ascii_string("This is what the finished renderer");
-	text_engine.set_cursor_crlf();
-	text_engine.push_ascii_string("looks like.");
-	text_engine.set_cursor_crlf();
-	text_engine.set_color(4);
-	text_engine.push_ascii_string("Colors can be changed on the fly!");
-	text_engine.set_cursor_crlf();
-	text_engine.set_font(font2);
-	text_engine.push_ascii_string("So can fonts!");
-	text_engine.set_cursor_position(32,80);
-	text_engine.set_font(char_data);
-	text_engine.set_color(2);
-	text_engine.push_ascii_string("The Cursor can also");
-	text_engine.set_cursor_position(32,94);
-	text_engine.push_ascii_string("be set to any position!");
+	iprintf("Hello!");
 
-	iprintf("This is an example for a \nfixed-width font");
-	while(1){
-		// Wait for blanking interval
+
+	int scroll_y = 0;
+	int scroll_speed = 2; 
+
+	int state = -1;
+	const int NUM_STATES = 3;
+	bool trigger_down = 0;
+
+	while(1) {
+		scanKeys();
+		u16 keys = keysHeld();
+
+		if (keys & KEY_DOWN) {
+			scroll_y += scroll_speed;
+		}
+		if (keys & KEY_UP) {
+			scroll_y -= scroll_speed;
+		}
+		//bgSetScroll(main_bg, 0, scroll_y);
+
+
+		u16 keys_down = keysDown();
+
+		if (keys_down & KEY_A) {
+			state = (state + 1);
+			trigger_down = 1;
+		}
+
+		if(trigger_down){
+
+			switch (state) {
+				case 0:
+					// State 0 logic
+					text_engine.push_ascii_string("This is what the finished renderer");
+					break;
+					case 1:
+					// State 1 logic
+					text_engine.flip_view();
+					text_engine.set_cursor_position(0,0);
+					text_engine.push_ascii_string("looks like");
+					break;
+				case 2:
+					// State 2 logic
+					text_engine.flip_view();
+					text_engine.clear_current_view();
+					text_engine.set_cursor_position(0,0);
+					text_engine.push_ascii_string("line 3");
+					break;
+			}
+			trigger_down = false;
+		}
+
 		swiWaitForVBlank();
-
-	};
+		bgUpdate();
+	}
 }

@@ -179,6 +179,33 @@ namespace text_utils{
         }
     }
 
+    // Safe Version
+    inline void copy_buffer_to_rows_safe(TextBounds bounds, TextCursor cursor, u16* bg_tile_ptr, u32* tileset_buffer){
+        u32* bg_base_offset = reinterpret_cast<u32*>(bg_tile_ptr);
+
+        // +1 for the reserved tile empty tile
+        size_t cursor_offset = tile_size_in_u32 * (cursor.tile_x() + 1 + cursor.tile_y() * bounds.x_width());
+        u32* cpy_offset = bg_base_offset + cursor_offset; 
+
+        u32* bg_end = bg_base_offset + bounds.x_width() * bounds.y_width() * tile_size_in_u32;  
+
+        //  
+        const u32 tiles_x_max = (bounds.x_width() - cursor.tile_x() < 3) ? (bounds.x_width() - cursor.tile_x()) : 3;
+        const u32 tiles_y_max = (bounds.y_width() - cursor.tile_y() < 3) ? (bounds.y_width() - cursor.tile_y()) : 3;
+        const u32 cpy_words = tiles_x_max * tile_size_in_u32;
+
+
+        for (int i = 0; i < tiles_y_max; i++) {
+
+            // The Buffer is always 3 tiles wide
+            u32* src  = tileset_buffer + i * (3 * tile_size_in_u32);
+            u32* dest = cpy_offset + i * tile_size_in_u32 * bounds.x_width();
+
+            swiCopy(src, dest, cpy_words | COPY_MODE_COPY | COPY_MODE_WORD);
+        }
+    }
+
+
     // NOTE and TODO: This currently clobbers all previous window settings which are set previously in order to assure
     // that the remaining backgrounds remain rendered. If any adjustments are to be made, where we actually want the backgrounds
     // to remain unrendered, we need to change this
