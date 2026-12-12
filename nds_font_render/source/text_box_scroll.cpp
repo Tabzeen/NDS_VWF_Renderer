@@ -1,7 +1,5 @@
 
 #include <nds.h>
-#include <stdio.h> 
-#include <string.h>
 #include <array>
 #include "CharData.h"
 #include "text_utils.h"
@@ -85,7 +83,6 @@ void TextBoxScroll::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
     // The caller of functions always gets this pretend canvas and never gets exposed the full canvas of double the size
     // However they are allowed to flip the "front" and "back" by initiating a scrolling function call   
 
-
     // Check if size is negative 
     if((y_start >= y_end) || (x_start >= x_end))
         sassert(0, "Text box size must be positive!");
@@ -102,7 +99,7 @@ void TextBoxScroll::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
     text_bounds.x_end = x_end;
 
     // Assign the tileset offset of the back side
-    this->bg_tile_ptr_back = bg_tile_ptr_front + (text_bounds.x_width()) * (text_bounds.y_width()) * tile_size_in_u16;
+    bg_tile_ptr_back = bg_tile_ptr_front + (text_bounds.x_width()) * (text_bounds.y_width()) * tile_size_in_u16;
 
     clear_tilemap();
     clear_tileset();
@@ -111,7 +108,8 @@ void TextBoxScroll::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
     scroll_offset = write_map(0, BOX_FRONT, text_bounds);
 
     // Scroll the background to the user defined offset
-    bgScroll(bg_idx, 0, y_start * 8);
+    // We need to scroll the BG in the opposite direction
+    bgScroll(bg_idx, 0, -y_start * 8);
 
     // Reset the cursor
     set_cursor_position(text_format.margin, 0);
@@ -121,15 +119,14 @@ void TextBoxScroll::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
     text_utils::TextBounds win_bounds = {
         .y_start = text_bounds.y_start * 8,
         .x_start = text_bounds.x_start * 8,
-        .y_end = text_bounds.y_end * 8 / 2,
+        .y_end = text_bounds.y_end * 8,
         .x_end = text_bounds.x_end * 8,
     };    
 
     // Initialize the bg window
     // Currently hardcoded to window 0
     // The window needs the real screen position ie the "canvas view" set by the user
-    // NOTE: For testing, ive disabled the window
-    //text_utils::init_window(false, bg_idx, WINDOW_0, win_bounds);
+    text_utils::init_window(false, bg_idx, WINDOW_0, win_bounds);
 
 }
 

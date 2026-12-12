@@ -27,11 +27,9 @@ int main(void) {
 	// Create a bg libnds struct which stores configured bg params and inits the bg
 	// Writes to the BGxCNT register
 	// layer = Prioirty, 4bpp = Color Mode, Size = Screen Size, Map and tile base = Chapter 5.2.3.1
-	// Important: bgInit does not allow setting seperate global block offsets of Screen and Char data
-	// The "Global offset" of 64KB of each is given by DSPCNT in [29:27] and [26:24]
-	// IMPORTANT: Libnds does actually not track the DISPCNT register and just always
-	// returns the pointer offset from 0x0600 0000, so if we map something to another 
-	// Screen block, it returns an invalid address
+	// Note: Global 64KB offsets for Screen and Char data are configured via DISPCNT
+	// in videoSetMode() above. BlocksDS's libnds reads DISPCNT internally in
+	// bgGetMapPtr() and bgGetGfxPtr(), so no manual pointer offset is needed.
 	int main_bg = bgInit(0, BgType_Text4bpp, BgSize_T_256x256, 0, 0);
 	// Neutral text bg to make the shadows visible
 	int backdrop_bg= bgInit(1, BgType_Text4bpp, BgSize_T_256x256, 1, 1);
@@ -46,18 +44,18 @@ int main(void) {
 	const CharData* char_data = &Fonts::PmdFont::Data;
 	const CharData* font2 = &Fonts::Font2::Data;
 
-	u16* bg_map_ptr = bgGetMapPtr(main_bg) + 0x8000;
+	u16* bg_map_ptr = bgGetMapPtr(main_bg);
 	u16* bg_tile_ptr = bgGetGfxPtr(main_bg);
 
 	TextBoxScroll text_engine (char_data, main_bg, bg_map_ptr, bg_tile_ptr);
 
-	text_engine.init_canvas(0, 4, 0, 31);
+	text_engine.init_canvas(4, 8, 0, 31);
 
 	// Define the blue background
 	u32 blue_tile = 0x33333333;
 	swiCopy(&blue_tile, bgGetGfxPtr(backdrop_bg), 8 | COPY_MODE_FILL | COPY_MODE_WORD);
 
-	iprintf("Hello!");
+	printf("Hello!");
 
 
 	int scroll_y = 0;

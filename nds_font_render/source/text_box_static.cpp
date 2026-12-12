@@ -1,7 +1,5 @@
 
 #include <nds.h>
-#include <stdio.h> 
-#include <string.h>
 #include <array>
 #include "CharData.h"
 #include "text_utils.h"

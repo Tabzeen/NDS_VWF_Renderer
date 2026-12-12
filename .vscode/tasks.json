@@ -51,7 +51,7 @@
         {
             "type": "cppbuild",
             "label": "C/C++: arm-none-eabi-gcc build active file",
-            "command": "/opt/devkitpro/devkitARM/bin/arm-none-eabi-gcc",
+            "command": "/opt/wonderful/toolchain/gcc-arm-none-eabi/bin/arm-none-eabi-gcc",
             "args": [
                 "-fdiagnostics-color=always",
                 "-g",

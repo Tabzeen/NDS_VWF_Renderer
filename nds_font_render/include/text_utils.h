@@ -1,6 +1,7 @@
 #pragma once 
 #include "CharData.h"
 #include <array>
+#include <cstddef>
 #include <nds.h>
 
 
@@ -42,8 +43,8 @@ namespace text_utils{
     };
 
 
-    constexpr uint32_t expand_byte(uint8_t byte) {
-        uint32_t val = 0;
+    constexpr u32 expand_byte(u8 byte) {
+        u32 val = 0;
         for (int bit = 0; bit < 8; bit++) {
             if (byte & (1 << ( 7 - bit))) {
                 val |= (0x1u << (bit * 4));
@@ -53,9 +54,9 @@ namespace text_utils{
     }
 
     constexpr auto make_lut() {
-        std::array<uint32_t, 256> table{};
+        std::array<u32, 256> table{};
         for (int i = 0; i < 256; ++i) {
-            table[i] = expand_byte(static_cast<uint8_t>(i));
+            table[i] = expand_byte(static_cast<u8>(i));
         }
         return table;
     }
@@ -229,5 +230,25 @@ namespace text_utils{
         bgWindowDisable(bg_idx, WINDOW_OUT); 
     } 
 
+    u32 get_word_width_px(const char* word, TextFormat text_format, CharData* char_data){
+        u16 char_cnt = 0;
+        u32 word_width = 0;
+        while(word[char_cnt] != '\0'){
+            // Space might be included with the word
+            if(word[char_cnt] == ' ')
+                word_width += text_format.space_width;
+            else{
+                auto char_idx_or_null = char_data->map_fn(word[char_cnt]);
+                sassert(char_idx_or_null, "Invalid Character Index accessed!");
+                u8 char_idx = char_idx_or_null.value();
+                word_width += char_data->strides[char_idx];
+            }
+            char_cnt++;
+        }
+        // Add Kerning cursor distance
+        word_width += char_cnt * text_format.kerning;
+
+        return word_width;
+    }
 
 }

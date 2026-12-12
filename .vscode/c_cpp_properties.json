@@ -3,23 +3,28 @@
         {
             "name": "Linux",
             "includePath": [
-                "${workspaceFolder}/nds_font_render/**",
-                "${workspaceFolder}/nds_font_render/include/**",
-                "/opt/devkitpro/libnds/include/**",
-                "/opt/devkitpro/devkitARM/include/**",
-                "/opt/devkitpro/devkitARM/arm-none-eabi/include/**",
-                "/opt/devkitpro/calico/include/**",
-                "/opt/devkitpro/**"
+                "${workspaceFolder}/nds_font_render/include",
+                "${workspaceFolder}/nds_font_render/build/nds_font_render/data",
+                "/opt/wonderful/thirdparty/blocksds/core/libs/libnds/include"
             ],
-            "defines": ["ARM9", "__NDS__"],
-            "compilerPath": "/opt/devkitpro/devkitARM/bin/arm-none-eabi-gcc",
+            "defines": [
+                "ARM9",
+                "__NDS__",
+                "__BLOCKSDS__"
+            ],
+            "compilerPath": "/opt/wonderful/toolchain/gcc-arm-none-eabi/bin/arm-none-eabi-g++",
+            "compilerArgs": [
+                "-mthumb",
+                "-mcpu=arm946e-s+nofp"
+            ],
             "cStandard": "c17",
             "cppStandard": "gnu++17",
             "intelliSenseMode": "linux-gcc-arm",
-            "browse" : {
-                "path" : [
-                    "/opt/devkitpro/libnds/include",
-                    "/opt/devkitpro/devkitARM/arm-none-eabi/include"
+            "browse": {
+                "path": [
+                    "${workspaceFolder}/nds_font_render/include",
+                    "${workspaceFolder}/nds_font_render/build/nds_font_render/data",
+                    "/opt/wonderful/thirdparty/blocksds/core/libs/libnds/include"
                 ]
             }
         }

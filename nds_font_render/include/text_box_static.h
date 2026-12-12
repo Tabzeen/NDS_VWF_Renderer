@@ -2,7 +2,6 @@
 
 #include <nds.h>
 #include <array>
-#include <cstdint>
 #include "CharData.h"
 #include "text_utils.h"
 
