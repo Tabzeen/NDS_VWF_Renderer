@@ -5,7 +5,7 @@
 #include "CharData.h"
 #include "PmdFont.h"
 #include "Font2.h"
-#include "text_box_scroll.h"
+#include "text_box.h"
 
 //---------------------------------------------------------------------------------
 int main(void) {
@@ -44,10 +44,16 @@ int main(void) {
 	const CharData* char_data = &Fonts::PmdFont::Data;
 	const CharData* font2 = &Fonts::Font2::Data;
 
-	u16* bg_map_ptr = bgGetMapPtr(main_bg);
-	u16* bg_tile_ptr = bgGetGfxPtr(main_bg);
+	text_utils::TextFormat format = {
+		.kerning = 1,
+		.space_width = 4,
+		.line_advance = 12,
+		.margin = 4,
+		.color = 2,
+		.shadow = true
+	};
 
-	TextBoxScroll text_engine (char_data, main_bg, bg_map_ptr, bg_tile_ptr);
+	TextBox text_engine (char_data, format, main_bg);
 
 	text_engine.init_canvas(4, 8, 0, 31);
 
@@ -57,56 +63,22 @@ int main(void) {
 
 	printf("Hello!");
 
-
-	int scroll_y = 0;
-	int scroll_speed = 2; 
-
-	int state = -1;
-	const int NUM_STATES = 3;
-	bool trigger_down = 0;
+	text_engine.push_ascii_string("This is what the finished renderer");
 
 	while(1) {
 		scanKeys();
 		u16 keys = keysHeld();
 
 		if (keys & KEY_DOWN) {
-			scroll_y += scroll_speed;
 		}
 		if (keys & KEY_UP) {
-			scroll_y -= scroll_speed;
 		}
-		//bgSetScroll(main_bg, 0, scroll_y);
 
 
 		u16 keys_down = keysDown();
 
 		if (keys_down & KEY_A) {
-			state = (state + 1);
-			trigger_down = 1;
-		}
-
-		if(trigger_down){
-
-			switch (state) {
-				case 0:
-					// State 0 logic
-					text_engine.push_ascii_string("This is what the finished renderer");
-					break;
-					case 1:
-					// State 1 logic
-					text_engine.flip_view();
-					text_engine.set_cursor_position(0,0);
-					text_engine.push_ascii_string("looks like");
-					break;
-				case 2:
-					// State 2 logic
-					text_engine.flip_view();
-					text_engine.clear_current_view();
-					text_engine.set_cursor_position(0,0);
-					text_engine.push_ascii_string("line 3");
-					break;
-			}
-			trigger_down = false;
+			text_engine.rotate_tiles(3);
 		}
 
 		swiWaitForVBlank();

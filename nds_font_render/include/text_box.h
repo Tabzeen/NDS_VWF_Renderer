@@ -15,9 +15,9 @@ public:
     // Note: the clear_tilemap function is not exposed to the outside
 
     // Ring / scroll operations
-    void rotate_tiles(u8 tile_cnt);
+    void rotate_tiles(s16 tile_cnt);
     void clear_tiles(u8 y_start, u8 y_end);
-    void scroll_bg_px(u8 px_cnt);
+    void scroll_bg_px(s16 px_cnt);
 
     // Cursor Manipulation
     void set_cursor_position(u8 x, u8 y);  // Still debating if I wanna expose it at all
@@ -39,6 +39,11 @@ public:
 private:
     // Canvas Initialization
     void clear_tilemap();
+
+    // Buffer & VRAM tile helpers
+    void copy_rows_to_buffer();
+    void write_char_to_buffer(u32 char_idx);
+    void copy_buffer_to_rows();
 
     u8 map_head_idx;
     u8 map_tail_idx;
