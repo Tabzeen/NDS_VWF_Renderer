@@ -45,8 +45,8 @@ private:
     void write_char_to_buffer(u32 char_idx);
     void copy_buffer_to_rows();
 
-    u8 map_head_idx;
-    u8 map_tail_idx;
+    u8 map_head_row;
+    u8 map_tail_row;
 
     // Character binary
     const CharData* char_data;

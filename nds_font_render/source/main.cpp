@@ -55,7 +55,7 @@ int main(void) {
 
 	TextBox text_engine (char_data, format, main_bg);
 
-	text_engine.init_canvas(4, 8, 0, 31);
+	text_engine.init_canvas(4, 6, 0, 31);
 
 	// Define the blue background
 	u32 blue_tile = 0x33333333;
@@ -78,7 +78,7 @@ int main(void) {
 		u16 keys_down = keysDown();
 
 		if (keys_down & KEY_A) {
-			text_engine.rotate_tiles(3);
+			text_engine.rotate_tiles(2);
 		}
 
 		swiWaitForVBlank();

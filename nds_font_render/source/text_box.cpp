@@ -9,7 +9,7 @@ constexpr auto kTilesPerRow = 32;
 constexpr auto kTilesPerCol = 24;
 
 TextBox::TextBox(const CharData* font_ptr, text_utils::TextFormat format, int bg_idx){
-
+    
     this->bg_map_ptr = bgGetMapPtr(bg_idx);
     this->bg_tile_ptr = bgGetGfxPtr(bg_idx);
 
@@ -26,8 +26,8 @@ TextBox::TextBox(const CharData* font_ptr, text_utils::TextFormat format, int bg
 
     this->bg_idx = bg_idx;
 
-    this->map_head_idx = 0;
-    this->map_tail_idx = 0;
+    this->map_head_row = 0;
+    this->map_tail_row = 0;
 
 }
 
@@ -59,8 +59,8 @@ void TextBox::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
     text_bounds.x_start = x_start;
     text_bounds.x_end = x_end;
 
-    map_head_idx = 0;
-    map_tail_idx = y_end;
+    map_head_row = y_start;
+    map_tail_row = y_end;
 
     clear_tilemap();
     clear_tileset();
@@ -69,7 +69,7 @@ void TextBox::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
     const u32 total_tiles = text_utils::tiles_per_axis * text_utils::tiles_per_axis;
 
     u16 tile_idx_acc = 1;
-    for(int i = 0; i < y_end; i++){
+    for(int i = y_start; i < y_end; i++){
         for(int j = x_start; j < x_end; j++){
             u32 idx = (i * text_utils::tiles_per_axis + j) % total_tiles;
             bg_map_ptr[idx] = tile_idx_acc;
@@ -98,30 +98,34 @@ void TextBox::init_canvas(u8 y_start, u8 y_end, u8 x_start, u8 x_end){
 // Must have a tile head and tail state
 // Bounds are provided as a class member variable
 
-// TODO needs to allow rotation in both directions
 void TextBox::rotate_tiles(s16 tile_cnt){
 
-    //TODO Needs a bounds check so we dont "copy" more tiles than memory is available
 
-    // End of Tilemap memory, so it can be wrapped around back to the start
-    const u32 total_tiles = text_utils::tiles_per_axis * text_utils::tiles_per_axis;
+    s32 direction = tile_cnt > 0 ? 1 : -1;         
+    u32 count = tile_cnt * direction;
+    u32 wrap_mask = text_utils::tiles_per_axis - 1;  
 
-    u8 source_idx = tile_cnt > 0 ? map_head_idx : map_tail_idx;
-    u8 target_idx = tile_cnt > 0 ? map_tail_idx : map_head_idx;
+    sassert(count <= text_bounds.y_width(), "Rotate is larger than total tile count!");
+
+    // The Tail points to the Space after the final assigned map row
+    // So if we go in the opposite direction, we have to account for that
+    u8 source_idx = tile_cnt > 0 ? map_head_row : (map_tail_row -1) & wrap_mask;
+    u8 target_idx = tile_cnt > 0 ? map_tail_row : (map_head_row -1) & wrap_mask;
 
 
-    // The 0th tile is reserved for transparency
-    u16 tile_idx_acc = 1;
-    for(int i = 0; i < tile_cnt; i++){
+    fprintf(stderr, "source idx: %i target idx: %i\n", source_idx, target_idx);
+
+    for(int i = 0; i < count; i++){
         for(int j = text_bounds.x_start; j < text_bounds.x_end; j++){
-            u32 idx = ((target_idx + i) * text_utils::tiles_per_axis + j) % total_tiles;
-            bg_map_ptr[idx] = source_idx + tile_idx_acc;
-            tile_idx_acc++;
+            // The Columns are guranteed to be bounded and dont need to be wrapped
+            u32 idx = ((target_idx + i * direction) & wrap_mask) * text_utils::tiles_per_axis + j;
+            u32 src_i = ((source_idx + i * direction) & wrap_mask) * text_utils::tiles_per_axis + j;
+            bg_map_ptr[idx] = bg_map_ptr[src_i];
         }
     }
 
-    map_head_idx = (map_head_idx + tile_cnt) % text_utils::tiles_per_axis;
-    map_tail_idx = (map_tail_idx + tile_cnt) % text_utils::tiles_per_axis;
+    map_head_row = (map_head_row + tile_cnt) & wrap_mask;
+    map_tail_row = (map_tail_row + tile_cnt) & wrap_mask;
 }
 
 void TextBox::clear_tiles(u8 y_start, u8 y_end){
